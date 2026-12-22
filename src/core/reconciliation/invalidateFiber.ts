@@ -1,5 +1,6 @@
 import type { FiberNode } from 'faiwer-react/types';
 import { getAppByFiber } from './app';
+import { track } from './pendingWork';
 import { reactRender } from './render';
 import { isFiberDead } from './fibers';
 import { ReactError } from './errors/ReactError';
@@ -26,7 +27,7 @@ export const invalidateFiber = (fiber: FiberNode): void => {
     case 'idle':
       app.invalidatedComponents.add(fiber, null);
       app.state = 'scheduled';
-      queueMicrotask(() => reactRender(app));
+      queueMicrotask(track(() => reactRender(app)));
       break;
 
     case 'scheduled':

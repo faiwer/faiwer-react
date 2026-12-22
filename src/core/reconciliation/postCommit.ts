@@ -1,6 +1,7 @@
 import { containerSym, type App } from 'faiwer-react/types';
 import { reactRender } from './render';
 import { runEffects } from './effects';
+import { track } from './pendingWork';
 import { traverseFiberTree } from '../actions/helpers';
 
 /**
@@ -59,7 +60,7 @@ export function postCommit(app: App, depth: number) {
       }
 
       app.state = 'scheduled';
-      queueMicrotask(() => reactRender(app, depth + 1));
+      queueMicrotask(track(() => reactRender(app, depth + 1)));
       return;
     }
   }
@@ -73,23 +74,29 @@ export function postCommit(app: App, depth: number) {
   }
 
   app.state = 'effects';
-  setTimeout(() => {
-    if (app.state === 'killed') {
-      // The app was .unmount()ed in the meantime. Not the best flow, but better
-      // than running effects on the dead app.
-      return;
-    }
+  setTimeout(
+    track(() => {
+      if (app.state === 'killed') {
+        // The app was .unmount()ed in the meantime. Not the best flow, but better
+        // than running effects on the dead app.
+        return;
+      }
 
-    runNormalEffects(app);
+      runNormalEffects(app);
 
-    if (!app.invalidatedComponents.isEmpty()) {
-      app.state = 'scheduled';
-      setTimeout(() => reactRender(app), 0);
-      return;
-    }
+      if (!app.invalidatedComponents.isEmpty()) {
+        app.state = 'scheduled';
+        setTimeout(
+          track(() => reactRender(app)),
+          0,
+        );
+        return;
+      }
 
-    app.state = 'idle';
-  }, 0);
+      app.state = 'idle';
+    }),
+    0,
+  );
 }
 
 const runNormalEffects = (app: App): void => {

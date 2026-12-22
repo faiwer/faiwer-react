@@ -10,7 +10,6 @@ import {
   interceptConsole,
   Throw,
 } from './fixtures';
-import { act } from 'faiwer-react/testing';
 
 describe('Errors: Errors happened in error handlers', () => {
   for (const placement of ['componentDidCatch', 'useError']) {
@@ -168,7 +167,8 @@ describe('Errors: Errors happened in error handlers', () => {
     );
     expectHtmlFull(root).toBe('okay');
 
-    await act(() => error.set(true));
+    error.set(true);
+    await Promise.resolve();
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER);
 
     await expectDidCatchX(root);
@@ -198,7 +198,8 @@ describe('Errors: Errors happened in error handlers', () => {
     const root = mount(<Parent />);
     expectHtmlFull(root).toBe(`<div>okay</div>`);
 
-    await act(() => showError.set(true));
+    showError.set(true);
+    await Promise.resolve();
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER);
 
     await waitFor(() => {

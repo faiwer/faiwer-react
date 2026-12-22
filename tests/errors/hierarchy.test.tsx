@@ -1,4 +1,3 @@
-import { act } from 'faiwer-react/testing';
 import { expectHtmlFull, mount, useStateX } from '../helpers';
 import {
   ERR_HTML_ON_RERENDER,
@@ -22,7 +21,8 @@ describe('Errors: Hierarchy', () => {
     );
     expectHtmlFull(root).toBe('<div>okay</div>');
 
-    await act(() => error.set(true));
+    error.set(true);
+    await Promise.resolve();
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER);
     await expectDidCatchX(root);
   });
@@ -45,7 +45,8 @@ describe('Errors: Hierarchy', () => {
     );
     expectHtmlFull(root).toBe(`<b></b>`);
 
-    await act(() => fork.set('comp'));
+    fork.set('comp');
+    await Promise.resolve();
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER);
     await expectDidCatchX(root);
   });

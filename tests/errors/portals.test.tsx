@@ -8,7 +8,6 @@ import {
   genSwitch,
   Throw,
 } from './fixtures';
-import { act } from 'faiwer-react/testing';
 
 describe('Errors: Portals', () => {
   it('errors are passed through a portal. mode=mount', async () => {
@@ -60,7 +59,8 @@ describe('Errors: Portals', () => {
     );
     expectHtmlFull(target).toBe(`<div>okay</div>`);
 
-    await act(() => error.set(true));
+    error.set(true);
+    await Promise.resolve();
     expectHtmlFull(root).toBe(`before-1!${ERR_HTML_ON_RERENDER}!1-after`);
     await expectDidCatchX(root, `before-1!%!1-after`);
   });

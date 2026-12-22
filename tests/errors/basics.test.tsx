@@ -271,10 +271,10 @@ describe('Errors: Basics', () => {
     expect(onInnerRender).toHaveBeenCalledTimes(1);
     expect(onOuterRender).toHaveBeenCalledTimes(1);
 
-    await act(() => {
-      globalErr = true;
-      showError.set(true);
-    });
+    globalErr = true;
+    showError.set(true);
+    // Observe the first commit before the error boundary's follow-up render.
+    await Promise.resolve();
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER);
 
     await waitFor(() => {
@@ -309,12 +309,14 @@ describe('Errors: Basics', () => {
     expectHtmlFull(root).toBe(`okay`);
 
     // Break the <Switch/>.
-    await act(() => showError.set(true));
+    showError.set(true);
+    await Promise.resolve();
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER); // Step 1.
     await waitFor(() => expectHtmlFull(root).toBe(`okay`)); // Sucessful rerender.
 
     // Repeat this trick again.
-    await act(() => showError.set(true));
+    showError.set(true);
+    await Promise.resolve();
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER);
     await waitFor(() => expectHtmlFull(root).toBe(`okay`));
   });
@@ -408,11 +410,10 @@ describe('Errors: Basics', () => {
     expect(onBeforeRender).toHaveBeenCalledTimes(1);
     expect(onAfterRender).toHaveBeenCalledTimes(1);
 
-    await act(() => {
-      renderBefore();
-      error.set(true);
-      renderAfter();
-    });
+    renderBefore!();
+    error.set(true);
+    renderAfter!();
+    await Promise.resolve();
 
     expectHtmlFull(root).toBe(ERR_HTML_ON_RERENDER);
     expect(onBeforeRender).toHaveBeenCalledTimes(1);
@@ -436,7 +437,8 @@ describe('Errors: Basics', () => {
     const root = mount(<Parent />);
     expectHtmlFull(root).toBe(`<b></b>`);
 
-    await act(() => fork.set('comp'));
+    fork.set('comp');
+    await Promise.resolve();
     expectHtmlFull(root).toBe(`<div>${ERR_HTML_ON_MOUNT}</div>`);
     await expectDidCatchX(root, `<div>%</div>`);
   });
