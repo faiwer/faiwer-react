@@ -175,14 +175,10 @@ const createFakeFiberContainer = (parentFiber: FiberNode): TagFiberNode => {
  * Converts FiberNode[] to Map<key, { order, fiber }>.
  */
 const getChildrenMap = (fibers: FiberNode[]): FiberMap => {
-  let unnamedPos = -1;
   return new Map<ReactKey, AuxFiber>(
-    fibers.map((fiber, idx): [ReactKey, AuxFiber] => {
-      if (fiber.key == null) ++unnamedPos;
-      return [
-        fiber.key ?? `auto:${unnamedPos}`,
-        { order: idx, fiber },
-      ] as const;
-    }),
+    fibers.map((fiber, idx): [ReactKey, AuxFiber] => [
+      fiber.key ?? `auto:${idx}`,
+      { order: idx, fiber },
+    ]),
   );
 };

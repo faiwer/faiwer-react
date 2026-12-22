@@ -150,6 +150,34 @@ describe('Updates', () => {
     }
   }
 
+  it('preserves unkeyed child state when a preceding keyed sibling is toggled', async () => {
+    const showFrame = useStateX<boolean>();
+
+    const Counter = () => {
+      const [count, setCount] = useState(0);
+      return <button onClick={() => setCount(count + 1)}>{count}</button>;
+    };
+
+    const Demo = () => (
+      <div>
+        {showFrame.use(true) && <span key="frame">Frame</span>}
+        <Counter />
+      </div>
+    );
+
+    const root = mount(<Demo />);
+    expectHtml(root).toBe('<div><span>Frame</span><button>0</button></div>');
+
+    await act(() => nullthrows(root.querySelector('button')).click());
+    expectHtml(root).toBe('<div><span>Frame</span><button>1</button></div>');
+
+    await act(() => showFrame.set(false));
+    expectHtml(root).toBe('<div><button>1</button></div>');
+
+    await act(() => showFrame.set(true));
+    expectHtml(root).toBe('<div><span>Frame</span><button>1</button></div>');
+  });
+
   it('keeps focus when a fragment grows a sibling after a focused input', async () => {
     const invalid = useStateX<boolean>();
     const Comp = () => (
