@@ -200,8 +200,8 @@ export type AppDevTools = {
   hooks: RDevToolsHook;
   /** Original React's `App` */
   root: RAppRoot;
-  /** Map<old component, the freshest HMR version of it> */
-  remapped: null | WeakMap<ReactComponent, ReactComponent>;
+  /** True when a commit is waiting to be reported to `hooks`. */
+  syncScheduled: boolean;
   /** The app's renderer object. Partly filled by us, partly by the Chrome extension. */
   renderer: RRenderer;
   /** A hook to be called in applyActions. */

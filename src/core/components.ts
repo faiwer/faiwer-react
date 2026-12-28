@@ -6,6 +6,7 @@ import {
   type ComponentFiberNode,
   type UnknownProps,
 } from '../types';
+import { getFreshComponent } from './devTools/hmr';
 import { getAppByFiber } from './reconciliation/app';
 import { isFiberDead } from './reconciliation/fibers';
 import {
@@ -72,13 +73,10 @@ export const runComponent = (
   let jsxElement: JSX.Element;
   let actions: Action[] = [];
   try {
-    const remapped = app.devTools?.remapped;
-    const component =
-      // HMR, the freshest version
-      remapped?.get(fiber.component) ??
-      // Regular rendering
-      fiber.component;
-    jsxElement = component!(props ?? fiber.props);
+    const component = app.devTools
+      ? getFreshComponent(fiber.component)
+      : fiber.component;
+    jsxElement = component(props ?? fiber.props);
     actions.push(...fiber.data.actions);
   } catch (error: unknown) {
     return new ReactError(

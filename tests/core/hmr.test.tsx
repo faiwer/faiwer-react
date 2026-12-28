@@ -1,4 +1,4 @@
-import { expectHtmlFull, mount, wait, waitFor } from '../helpers';
+import { expectHtml, expectHtmlFull, mount, wait, waitFor } from '../helpers';
 import { ReactComponent, useState } from 'faiwer-react';
 import type {
   HMRFamily,
@@ -49,7 +49,7 @@ describe('HMR', () => {
   // The refresh runtime ignores roots that have an `alternate` but no
   // `memoizedState.element`.
   it('Reports commits in a way that registers the root as mounted', async () => {
-    await wait(); // `onCommit` is throttled across all apps.
+    await wait(); // Let the commits of the previous tests be reported.
     onCommitFiberRoot.mockClear();
 
     let setState: (v: number) => void;
@@ -132,4 +132,95 @@ describe('HMR', () => {
       expectHtmlFull(root).toBe('31' + `32` + `33`);
     });
   }
+
+  /** Mimics how the refresh runtime applies an edit that keeps the hooks. */
+  const edit = async (
+    family: HMRFamily,
+    next: ReactComponent<any>,
+  ): Promise<void> => {
+    map.set(family.current, family);
+    map.set(next, family);
+    family.current = next;
+
+    const renderer = renderers.get(1)!;
+    renderer.setRefreshHandler!(refreshHandler);
+    await act(() => {
+      renderer.scheduleRefresh!(internalRoot, {
+        staleFamilies: new Set(),
+        updatedFamilies: new Set([family]),
+      });
+    });
+  };
+
+  const createModalApp = () => {
+    const api = {
+      setOpen: (_: boolean): void => {},
+      setCount: (_: number): void => {},
+    };
+    const createModal = (version: string) => () => {
+      const [count, setCount] = useState(0);
+      api.setCount = setCount;
+      return `${version}:${count}`;
+    };
+    const ModalV1 = createModal('v1');
+    const Page = () => {
+      const [open, setOpen] = useState(false);
+      api.setOpen = setOpen;
+      return <div>{open ? <ModalV1 /> : 'closed'}</div>;
+    };
+    const family: HMRFamily = { current: ModalV1 };
+    return Object.assign(api, { createModal, family, root: mount(<Page />) });
+  };
+
+  it('A component edited while unmounted mounts with the new version', async () => {
+    const app = createModalApp();
+    expectHtml(app.root).toBe('<div>closed</div>');
+
+    await edit(app.family, app.createModal('v2'));
+    await act(() => app.setOpen(true));
+    expectHtml(app.root).toBe('<div>v2:0</div>');
+  });
+
+  it('A component edited again after unmounting mounts with the latest version', async () => {
+    const app = createModalApp();
+    await act(() => app.setOpen(true));
+    await edit(app.family, app.createModal('v2'));
+    expectHtml(app.root).toBe('<div>v2:0</div>');
+
+    await act(() => app.setOpen(false));
+    await edit(app.family, app.createModal('v3'));
+    await act(() => app.setOpen(true));
+    expectHtml(app.root).toBe('<div>v3:0</div>');
+  });
+
+  it('An edit that keeps the hooks preserves the state', async () => {
+    const app = createModalApp();
+    await act(() => app.setOpen(true));
+    await act(() => app.setCount(5));
+    await edit(app.family, app.createModal('v2'));
+    expectHtml(app.root).toBe('<div>v2:5</div>');
+    await edit(app.family, app.createModal('v3'));
+    expectHtml(app.root).toBe('<div>v3:5</div>');
+  });
+
+  it('An app mounted after an edit uses the new version', async () => {
+    const V1 = () => 'v1';
+    const family: HMRFamily = { current: V1 };
+    mount(<V1 />);
+    await edit(family, () => 'v2');
+
+    expectHtml(mount(<V1 />)).toBe('v2');
+  });
+
+  it('Reports the first commit of every app', async () => {
+    await wait();
+    onCommitFiberRoot.mockClear();
+
+    mount(1);
+    mount(2);
+    await wait(5);
+
+    const appRoots = onCommitFiberRoot.mock.calls.map(([, appRoot]) => appRoot);
+    expect(new Set(appRoots).size).toBe(2);
+  });
 });

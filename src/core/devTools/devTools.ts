@@ -12,7 +12,7 @@ export const createAppDevTools = (): App['devTools'] | null => {
     id: null,
     root: { current: null },
     renderer: createRRenderer(),
-    remapped: null, // HMR Map<old comp, new comp>;
+    syncScheduled: false,
     onCommit,
   };
 };
@@ -39,13 +39,13 @@ const onCommit = (app: App): void => {
 
   // `onCommitFiberRoot` is set not only by React DevTools, but also by the vite
   // HMR plugin.
-  if (devTools?.hooks?.onCommitFiberRoot && !syncScheduled) {
-    syncScheduled = true;
+  if (devTools?.hooks?.onCommitFiberRoot && !devTools.syncScheduled) {
+    devTools.syncScheduled = true;
     devTools.root.current ??= fiberToRFiber(app.root, 0);
 
     // Since the sync process is quite slow — do it only on idle.
     requestIdleCallback(() => {
-      syncScheduled = false;
+      devTools.syncScheduled = false;
       if (app.state === 'killed') return;
 
       devTools.hooks.onCommitFiberRoot!(
@@ -57,5 +57,3 @@ const onCommit = (app: App): void => {
     });
   }
 };
-
-let syncScheduled = false;

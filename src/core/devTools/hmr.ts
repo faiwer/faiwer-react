@@ -5,16 +5,22 @@ import { invalidateFiber } from '../reconciliation/invalidateFiber';
 import type { HMRFamily } from './types';
 
 /**
+ * Maps any version of a component to its HMR family. It's shared between all
+ * apps, because HMR code provides it only on an edit. Otherwise an app mounted
+ * after the edit would render outdated components.
+ */
+let resolveFamily: null | ((component: ReactComponent) => HMRFamily | null) =
+  null;
+
+/** Returns the freshest HMR version of the given component. */
+export const getFreshComponent = (component: ReactComponent): ReactComponent =>
+  resolveFamily?.(component)?.current ?? component;
+
+/**
  * Add support for Hot Module Replacement.
  */
 export const prepareHMR = (app: App): void => {
   const { renderer } = app.devTools!;
-  const remapped = (app.devTools!.remapped = new WeakMap());
-
-  // HMR code calls `setRefreshHandler` before it calls `scheduleRefresh`. The
-  // given callback should be used to map old components with their new versions.
-  let resolveFamily: null | ((component: ReactComponent) => HMRFamily | null) =
-    null;
 
   // HMR code calls it right after the update is received. updatedFamilies &
   // staleFamilies are sets of HMRFamily records.
@@ -38,7 +44,6 @@ export const prepareHMR = (app: App): void => {
       const remount = staleFamilies.has(family);
 
       if (remount || updatedFamilies.has(family)) {
-        remapped.set(component, family.current);
         if (remount) {
           fiber.data.remount = true;
           const parent = getParentComponent(fiber);
@@ -53,6 +58,7 @@ export const prepareHMR = (app: App): void => {
     });
   };
 
+  // HMR code calls `setRefreshHandler` before it calls `scheduleRefresh`.
   renderer.setRefreshHandler = (handler) => (resolveFamily = handler);
 };
 
