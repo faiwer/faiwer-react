@@ -6,7 +6,7 @@ import {
   type RefObject,
   type UnknownProps,
 } from 'faiwer-react';
-import { expectHtml, mount, useStateX, waitFor } from '../helpers';
+import { expectHtml, mount, useStateX, wait, waitFor } from '../helpers';
 import type { ComponentClass } from 'faiwer-react/core/classComponent';
 
 describe('Class components', () => {
@@ -148,6 +148,60 @@ describe('Class components', () => {
     }
     const root = mount(<User name="Peter" />);
     expectHtml(root).toBe(`<div>Peter, age: 21</div>`);
+  });
+
+  it('applies defaultProps to undefined, but not to null', async () => {
+    type Props = { age?: number | null };
+    const onConstruct = jest.fn();
+
+    class User extends Component<Props> {
+      static defaultProps = { age: 21 };
+
+      constructor(props: Props) {
+        super(props);
+        onConstruct(props.age);
+      }
+
+      render() {
+        return String(this.props.age);
+      }
+    }
+
+    const age = useStateX<number | null | undefined>();
+    const Wrapper = () => <User age={age.use(undefined)} />;
+
+    const root = mount(<Wrapper />);
+    expect(onConstruct).toHaveBeenCalledWith(21);
+    expectHtml(root).toBe('21');
+
+    age.set(null);
+    await waitFor(() => expectHtml(root).toBe('null'));
+
+    age.set(55);
+    await waitFor(() => expectHtml(root).toBe('55'));
+
+    age.set(undefined);
+    await waitFor(() => expectHtml(root).toBe('21'));
+  });
+
+  it('passes props with defaultProps to getDerivedStateFromProps', () => {
+    type Props = { age?: number };
+    type State = { ageNextYear: number };
+
+    class User extends Component<Props, State> {
+      static defaultProps = { age: 21 };
+      state: State = { ageNextYear: -1 };
+
+      static getDerivedStateFromProps(props: { age: number }): State {
+        return { ageNextYear: props.age + 1 };
+      }
+
+      render() {
+        return this.state.ageNextYear;
+      }
+    }
+
+    expectHtml(mount(<User />)).toBe('22');
   });
 
   it('runs componentDidMount', async () => {
@@ -334,5 +388,185 @@ describe('Class components', () => {
     ).toBe('9');
   });
 
-  it.todo('shouldComponentUpdate');
+  it('passes props with defaultProps to shouldComponentUpdate', async () => {
+    type Props = { id: number; age: number };
+    const onCheck = jest.fn();
+
+    class User extends Component<Props> {
+      static defaultProps = { age: 21 };
+
+      shouldComponentUpdate(nextProps: Props): boolean {
+        onCheck(this.props, nextProps);
+        return nextProps.id !== this.props.id;
+      }
+
+      render() {
+        return `${this.props.id}, ${this.props.age}`;
+      }
+    }
+
+    const props = useStateX<{ id: number; age?: number }>();
+    const Wrapper = () => <User {...(props.use({ id: 1 }) as Props)} />;
+
+    const root = mount(<Wrapper />);
+    expectHtml(root).toBe('1, 21');
+    expect(onCheck).not.toHaveBeenCalled();
+
+    props.set({ id: 2 });
+    await waitFor(() => expectHtml(root).toBe('2, 21'));
+    expect(onCheck).toHaveBeenCalledTimes(1);
+    expect(onCheck).toHaveBeenLastCalledWith(
+      { id: 1, age: 21 },
+      { id: 2, age: 21 },
+    );
+
+    props.set({ id: 2, age: 30 });
+    await waitFor(() => expect(onCheck).toHaveBeenCalledTimes(2));
+    expect(onCheck).toHaveBeenLastCalledWith(
+      { id: 2, age: 21 },
+      { id: 2, age: 30 },
+    );
+    expectHtml(root).toBe('2, 21');
+  });
+
+  it('compares the previous and the next state in shouldComponentUpdate', async () => {
+    type State = { shown: number; hidden: number };
+    const onCheck = jest.fn();
+    const [ref, User] = genWithRef(
+      { shown: 1, hidden: 1 },
+      class User extends Component<{}, State> {
+        shouldComponentUpdate(_nextProps: {}, nextState: State): boolean {
+          onCheck(this.state, nextState);
+          return nextState.shown !== this.state.shown;
+        }
+        render() {
+          return `${this.state.shown}, ${this.state.hidden}`;
+        }
+      },
+    );
+
+    const root = mount(<User />);
+    expectHtml(root).toBe('1, 1');
+
+    ref.current.setState({ hidden: 2 });
+    await waitFor(() => expect(onCheck).toHaveBeenCalledTimes(1));
+    expect(onCheck).toHaveBeenLastCalledWith(
+      { shown: 1, hidden: 1 },
+      { shown: 1, hidden: 2 },
+    );
+    expectHtml(root).toBe('1, 1');
+    expect(ref.current.state).toEqual({ shown: 1, hidden: 2 });
+
+    ref.current.setState({ shown: 2 });
+    await waitFor(() => expectHtml(root).toBe('2, 2'));
+  });
+
+  it('forceUpdate bypasses shouldComponentUpdate only once', async () => {
+    const onCheck = jest.fn();
+    let value = 1;
+    const [ref, User] = genWithRef(
+      {},
+      class User extends Component {
+        shouldComponentUpdate(): boolean {
+          onCheck();
+          return false;
+        }
+        render() {
+          return value;
+        }
+      },
+    );
+
+    const root = mount(<User />);
+    expectHtml(root).toBe('1');
+
+    value = 2;
+    ref.current.forceUpdate();
+    await waitFor(() => expectHtml(root).toBe('2'));
+    expect(onCheck).not.toHaveBeenCalled();
+
+    value = 3;
+    ref.current.setState({});
+    await waitFor(() => expect(onCheck).toHaveBeenCalledTimes(1));
+    await wait(5);
+    expectHtml(root).toBe('2');
+  });
+
+  it("doesn't run componentDidUpdate when the render was skipped", async () => {
+    type State = { value: number };
+    const onCheck = jest.fn();
+    const didUpdate = jest.fn();
+    const [ref, User] = genWithRef(
+      { value: 1 },
+      class User extends Component<{}, State> {
+        shouldComponentUpdate(_nextProps: {}, nextState: State): boolean {
+          onCheck();
+          return nextState.value !== 2;
+        }
+        componentDidUpdate(_prevProps: {}, prevState: State): void {
+          didUpdate(prevState);
+        }
+        render() {
+          return this.state.value;
+        }
+      },
+    );
+
+    const root = mount(<User />);
+    await wait(5);
+
+    ref.current.setState({ value: 2 });
+    await waitFor(() => expect(onCheck).toHaveBeenCalledTimes(1));
+    await wait(5);
+    expectHtml(root).toBe('1');
+    expect(didUpdate).not.toHaveBeenCalled();
+
+    ref.current.setState({ value: 3 });
+    await waitFor(() => expect(didUpdate).toHaveBeenCalledTimes(1));
+    expectHtml(root).toBe('3');
+    // Skipped updates still count as the previous state.
+    expect(didUpdate).toHaveBeenCalledWith({ value: 2 });
+  });
+
+  it('passes the context to shouldComponentUpdate, but context changes bypass it', async () => {
+    const ctx = createContext(0);
+    const onCheck = jest.fn();
+    const [ref, User] = genWithRef(
+      {},
+      class User extends Component {
+        static contextType = ctx;
+        declare context: number;
+
+        shouldComponentUpdate(
+          _nextProps: {},
+          _nextState: {},
+          nextContext: unknown,
+        ): boolean {
+          onCheck(nextContext);
+          return false;
+        }
+        render() {
+          return this.context;
+        }
+      },
+    );
+
+    const value = useStateX<number>();
+    const Wrapper = () => (
+      <ctx.Provider value={value.use(20)}>
+        <User />
+      </ctx.Provider>
+    );
+
+    const root = mount(<Wrapper />);
+    expectHtml(root).toBe('20');
+
+    value.set(30);
+    await waitFor(() => expectHtml(root).toBe('30'));
+    expect(onCheck).not.toHaveBeenCalled();
+
+    ref.current.setState({});
+    await waitFor(() => expect(onCheck).toHaveBeenCalledTimes(1));
+    expect(onCheck).toHaveBeenCalledWith(30);
+  });
 });

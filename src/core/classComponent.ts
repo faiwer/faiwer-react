@@ -86,6 +86,23 @@ export class Component<
 const ComponentPrototype = Component.prototype;
 
 /**
+ * Returns a copy of the props with the defaults applied. Like in React, an
+ * explicit `undefined` is replaced with the default value, but `null` is not.
+ */
+const applyDefaultProps = <Props extends UnknownProps>(
+  props: Props,
+  defaultProps: Partial<Props> | undefined,
+): Props => {
+  const result: Props = { ...props };
+  for (const key in defaultProps) {
+    if (result[key] === undefined) {
+      result[key] = defaultProps[key] as Props[typeof key];
+    }
+  }
+  return result;
+};
+
+/**
  * Since we're running `convertClassComponentToFC` for the same component each
  * time its JSX.Element was created we need to cache the output wrapper
  * component. Otherwise every parent node's render will remount it.
@@ -119,23 +136,20 @@ export const convertClassComponentToFC = <
     getDerivedStateFromError?: (error: unknown) => State;
   };
 
-  function FromClassComponent(props: Props): JSX.Element {
+  function FromClassComponent(givenProps: Props): JSX.Element {
     // Use the component class name as the component name to simplify debugging.
     (FromClassComponent as ReactComponent).displayName = Component.name;
 
+    const props = applyDefaultProps(givenProps, defaultProps);
+
     const { current: ref } = useRef<InternalState<Props, State>>({
       mounted: false,
+      forced: false,
+      updated: false,
       rendered: 0,
     });
 
-    const instance = useMemo(
-      () =>
-        new Component({
-          ...defaultProps,
-          ...props,
-        }),
-      [],
-    );
+    const instance = useMemo(() => new Component(props), []);
 
     let [state, setState] = useState<State>(
       () => instance.state! ?? ({} as State),
@@ -154,6 +168,10 @@ export const convertClassComponentToFC = <
       instance.setState = function classSetState(update) {
         setState((prev) => ({ ...prev, ...update }));
       };
+      instance.forceUpdate = function classForceUpdate(fn) {
+        ref.forced = true;
+        ComponentPrototype.forceUpdate.call(instance, fn);
+      };
     }
 
     useLayoutEffect(() => {
@@ -167,7 +185,9 @@ export const convertClassComponentToFC = <
     }, []);
 
     useEffect(() => {
-      if (ref.prevProps) {
+      const { updated } = ref;
+      ref.updated = false;
+      if (ref.prevProps && updated) {
         instance.componentDidUpdate(ref.prevProps!, ref.prevState!);
       }
 
@@ -175,15 +195,7 @@ export const convertClassComponentToFC = <
       ref.prevState = instance.state;
     });
 
-    if (contextType) {
-      instance.context = useContext(contextType);
-    }
-
-    instance.props = {
-      ...defaultProps,
-      ...props,
-    };
-    instance.state = state;
+    const contextValue = contextType ? useContext(contextType) : EMPTY_CONTEXT;
 
     if (
       instance.componentDidCatch !== ComponentPrototype.componentDidCatch ||
@@ -197,7 +209,21 @@ export const convertClassComponentToFC = <
       });
     }
 
-    if (!ref.mounted || instance.shouldComponentUpdate(props, instance.state)) {
+    // `shouldComponentUpdate` compares the new values with the previous ones from
+    // `this`, so the instance must be updated only after the call. Like in React
+    // `forceUpdate` and context changes bypass it.
+    const shouldRender =
+      !ref.mounted ||
+      ref.forced ||
+      !Object.is(contextValue, instance.context) ||
+      instance.shouldComponentUpdate(props, state, contextValue);
+    ref.forced = false;
+    instance.props = props;
+    instance.state = state;
+    instance.context = contextValue;
+
+    if (shouldRender) {
+      ref.updated = true;
       ref.prevOutput = instance.render();
     }
 
@@ -222,5 +248,15 @@ interface InternalState<
   prevState?: State;
   prevOutput?: JSX.Element | null;
   mounted: boolean;
+  /** `true` if `forceUpdate` was called after the last render. */
+  forced: boolean;
+  /** `true` if `componentDidUpdate` hasn't handled the last `render()` yet. */
+  updated: boolean;
   rendered: number;
 }
+
+/**
+ * `this.context` of components without `contextType`. It must be the same object
+ * in every render, otherwise it'd be treated as a context change.
+ */
+const EMPTY_CONTEXT = Object.freeze({});
