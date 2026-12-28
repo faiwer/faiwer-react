@@ -1,4 +1,4 @@
-import { useMemo } from '~/index';
+import { createRoot, useMemo } from '~/index';
 import { act } from '~/testing';
 import { expectHtml, mount, useStateX } from '../helpers';
 
@@ -37,4 +37,22 @@ describe('Hooks: useMemo', () => {
       expectHtml(root).toBe(JSON.stringify(v[1]));
     });
   }
+
+  it('useMemo: logs and invalidates the cache when the deps size is changed', async () => {
+    const log = jest.fn();
+    const deps = useStateX<number[]>();
+    const Comp = () => {
+      const value = deps.use([1]);
+      return useMemo(() => value.join(), value);
+    };
+
+    const node = document.createElement('div');
+    createRoot(node, { testMode: true, log }).render(<Comp />);
+    expectHtml(node).toBe('1');
+    expect(log).not.toHaveBeenCalled();
+
+    await act(() => deps.set([1, 2]));
+    expectHtml(node).toBe('1,2');
+    expect(log).toHaveBeenCalledTimes(1);
+  });
 });

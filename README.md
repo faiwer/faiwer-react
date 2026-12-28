@@ -77,6 +77,9 @@ The 2nd argument also supports:
   // If `true` the lib will make more checks and add the `__fiber` field for each
   // generated DOM Node to simplify debugging
   testMode: boolean,
+  // Receives messages about non-critical issues, e.g., misused hooks.
+  // `console.warn` by default.
+  log: (msg: string) => void,
   // A hook to improve local error stack traces. Provide a method that converts
   // __filename into an internal URL that your DevTools can handle.
   // E.g., this worked out for Vite:

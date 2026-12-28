@@ -1,6 +1,11 @@
 import { isFirstFiberRender } from '~/core/components';
 import { type UseMemoItem } from '../types';
-import { checkDeps, getNextHookOrCreate, saveDeps } from './helpers';
+import {
+  checkDeps,
+  getNextHookOrCreate,
+  saveDeps,
+  warnIfInconsistentDeps,
+} from './helpers';
 
 /**
  * A hook that memoizes the result of a computation and only recalculates it
@@ -29,6 +34,7 @@ export function useMemo<T>(
   }));
 
   if (!isFirstFiberRender() && !checkDeps(item.deps, deps)) {
+    warnIfInconsistentDeps(item, deps);
     item.value = fn();
     item.deps = saveDeps(deps);
   }

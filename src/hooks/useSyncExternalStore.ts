@@ -76,11 +76,12 @@ export function useSyncExternalStore<S>(
 }
 
 const warnIfUncached = <S>(value: S, getSnapshot: () => S): void => {
-  if (!getCurrentApp().testMode || didWarnUncachedGetSnapshot) return;
+  const app = getCurrentApp();
+  if (!app.testMode || didWarnUncachedGetSnapshot) return;
   if (Object.is(value, getSnapshot())) return;
 
   didWarnUncachedGetSnapshot = true;
-  console.warn(
+  app.log(
     'The result of getSnapshot should be cached to avoid an infinite loop',
   );
 };

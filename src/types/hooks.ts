@@ -14,6 +14,8 @@ export type UseMemoItem = {
   type: 'memo';
   value: unknown;
   deps: HookDeps;
+  /** `true` if inconsistent deps have already been reported. */
+  depsWarned?: boolean;
 };
 
 export type UseRefItem<T = unknown> = {
@@ -27,6 +29,8 @@ export type UseEffectItem = {
   fn: EffectHandler;
   destructor: null | (() => void);
   deps: HookDeps | null;
+  /** `true` if inconsistent deps have already been reported. */
+  depsWarned?: boolean;
 };
 
 export type UseContextItem<T = unknown> = {

@@ -1,4 +1,5 @@
 import {
+  createRoot,
   useState,
   type StateSetter,
   useEffect as useNormalEffect,
@@ -398,8 +399,48 @@ for (const mode of ['normal', 'layout'] as TestEffectMode[]) {
       });
     });
 
-    // Uncomment it once error handling is implemented.
-    // it.todo("throws when deps are inconsistent between renders");
+    for (const testMode of [true, false]) {
+      for (const [name, before, after] of [
+        ['grow', [1], [1, 2]],
+        ['shrink', [1, 2], [1]],
+        ['appear', undefined, [1]],
+        ['disappear', [1], undefined],
+      ] as Array<[string, number[] | undefined, number[] | undefined]>) {
+        it(`${testMode ? 'logs once' : "doesn't log"} and re-runs the effect when deps ${name}, testMode: ${testMode}`, async () => {
+          const log = jest.fn();
+          const onEffectMount = jest.fn();
+          const deps = useStateX<number[] | undefined>();
+
+          const Comp = () => {
+            useModeEffect(onEffectMount, deps.use(before));
+            return null;
+          };
+
+          const root = createRoot(document.createElement('div'), {
+            testMode,
+            log,
+          });
+          root.render(<Comp />);
+          await waitFor(() => expect(onEffectMount).toHaveBeenCalledTimes(1));
+          expect(log).not.toHaveBeenCalled();
+
+          await act(() => deps.set(after));
+          await waitFor(() => expect(onEffectMount).toHaveBeenCalledTimes(2));
+          await act(() => deps.set(before));
+          await waitFor(() => expect(onEffectMount).toHaveBeenCalledTimes(3));
+
+          expect(log).toHaveBeenCalledTimes(testMode ? 1 : 0);
+          if (testMode) {
+            expect(log).toHaveBeenCalledWith(
+              expect.stringContaining(
+                `in <Comp/> must have the same size in every render. Previous: ${before?.length ?? 'no deps'}, current: ${after?.length ?? 'no deps'}`,
+              ),
+            );
+          }
+          root.unmount();
+        });
+      }
+    }
 
     if (mode === 'layout') {
       it('immediately applies state-changes made in layout effects', async () => {

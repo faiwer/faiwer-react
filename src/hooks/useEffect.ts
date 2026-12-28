@@ -9,7 +9,12 @@ import {
   type EffectHandler,
   type UseEffectItem,
 } from '../types/hooks';
-import { checkDeps, getNextHookOrCreate, saveDeps } from './helpers';
+import {
+  checkDeps,
+  getNextHookOrCreate,
+  saveDeps,
+  warnIfInconsistentDeps,
+} from './helpers';
 
 export function useBaseEffect(
   setupMode: EffectMountMode,
@@ -31,7 +36,8 @@ export function useBaseEffect(
 
   item.fn = fn;
 
-  if (!isFirstFiberRender() && (!deps || !checkDeps(item.deps!, deps))) {
+  if (!isFirstFiberRender() && (!deps || !checkDeps(item.deps, deps))) {
+    warnIfInconsistentDeps(item, deps);
     const fiber = getCurrentComponentFiber();
     scheduleEffectCleanup(fiber, cleanupMode, item);
     scheduleEffectSetup(fiber, setupMode, item);

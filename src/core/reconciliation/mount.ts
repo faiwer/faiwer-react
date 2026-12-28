@@ -45,6 +45,7 @@ export const mount = (
     invalidatedComponents: new Queue(),
     state: 'render',
     testMode: !!options.testMode,
+    log: options.log ?? console.warn,
     transformSource: options.transformSource,
     tempContext: new Map(),
     devTools: createAppDevTools(),

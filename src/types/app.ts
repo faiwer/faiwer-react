@@ -69,6 +69,8 @@ export type App = {
   invalidatedComponents: Queue;
   /** If `true`, extra validators are applied. */
   testMode: boolean;
+  /** Reports non-critical issues, e.g., misused hooks. */
+  log: (msg: string) => void;
   /** If given used to adjust JSX source to something else before adding them to
    * a ReactError instance. */
   transformSource?: (source: JsxSource) => JsxSource;
@@ -90,6 +92,11 @@ export type AppOptions = {
    * Warning: It slows down the app.
    **/
   testMode?: boolean;
+  /**
+   * Receives messages about non-critical issues, e.g., misused hooks.
+   * `console.warn` by default.
+   */
+  log?: (msg: string) => void;
   /**
    * Provide a converter that accounts for nuances of your development
    * build. The purpose of this converter is to convert the file path from
