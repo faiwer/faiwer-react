@@ -7,14 +7,7 @@ export { Component, Component as PureComponent } from '~/core/classComponent';
 export * from './mocks';
 export { isValidElement } from './core/reconciliation/typeGuards';
 export { Children } from './core/Children';
-
-export function memo<T>(Comp: T, isEq?: unknown): T {
-  if (isEq) {
-    console.warn(`Custom "isEqual" for memo is not supported`);
-  }
-
-  return Comp; // Components are already memoized by default.
-}
+export { memo } from './core/memo';
 
 /** <Fragment/> */
 export { FRAGMENT_TAG as Fragment } from '~/core/reconciliation/fibers';
@@ -32,6 +25,7 @@ import * as classComponentE from '~/core/classComponent';
 import * as mocksE from './mocks';
 import { isValidElement } from './core/reconciliation/typeGuards';
 import { Children } from './core/Children';
+import { memo } from './core/memo';
 import { FRAGMENT_TAG } from '~/core/reconciliation/fibers';
 
 // Some modular systems require this "default export".

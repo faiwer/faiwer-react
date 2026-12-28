@@ -16,6 +16,8 @@ export type ComponentState = {
 export type ReactComponent<TProps extends UnknownProps = UnknownProps> = {
   (props: TProps & ElementCommonAttrs): JSX.Element;
   displayName?: string;
+  /** Custom props comparator given to `memo()`. Replaces the shallow check. */
+  isEqual?: (prevProps: unknown, nextProps: unknown) => boolean;
 };
 
 export type PropsWithChildren<TProps extends UnknownProps = UnknownProps> =

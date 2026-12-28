@@ -2,6 +2,7 @@ import {
   Component,
   createContext,
   Fragment,
+  memo,
   type ReactComponent,
 } from 'faiwer-react';
 
@@ -62,6 +63,23 @@ class ClassComponent extends Component {}
 <Container></Container>;
 declare const FC_L: ReactComponent;
 FC_L.displayName = 'AnotherName';
+
+// memo
+class ClassUser extends Component<{ id: number }> {}
+memo(User);
+memo(User, null);
+memo(User, (prev, next) => prev.id.toFixed() === next.id.toFixed());
+memo(ClassUser, (prev, next) => prev.id.toFixed() === next.id.toFixed());
+// @ts-expect-error unknown prop
+memo(User, (prev) => prev.some);
+// @ts-expect-error unknown prop
+memo(ClassUser, (prev) => prev.some);
+// @ts-expect-error wrong type of the prop
+memo(User, (prev: { id: string }) => !!prev.id);
+const MemoUser = memo(User, () => true);
+<MemoUser id={1} />;
+// @ts-expect-error
+<MemoUser id="1" />;
 
 // DOM. Attributes
 <div className="test" />;

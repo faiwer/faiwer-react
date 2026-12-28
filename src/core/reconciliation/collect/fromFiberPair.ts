@@ -45,7 +45,16 @@ export const collectActionsFromFiberPair = (
     // Component may have the same props, but changed internal state
     !app.invalidatedComponents.has(l)
   ) {
-    return actions; // No updates needed.
+    // Custom `isEqual` could ignore some changes in the props. Skip the render,
+    // but save the new props. Otherwise the next render will use stale ones.
+    if (l.type === 'component' && l.component.isEqual && l.props !== r.props) {
+      actions.push({
+        type: 'SetProps', // just l.props = r.props
+        fiber: l,
+        props: r.props as UnknownProps,
+      });
+    }
+    return actions; // No other updates needed.
   }
 
   // Everything below assume changes in props
@@ -70,9 +79,13 @@ export const collectActionsFromFiberPair = (
       break;
 
     case 'component':
-      // One of the l-component props was updated -> run the component.
-      app.invalidatedComponents.add(l, r.props);
-      if (!eqProps) {
+      // Equal props mean that the component is already in the queue (e.g., its
+      // state was changed). Custom `isEqual` could ignore some changes in the
+      // props, but since the component is rendered anyway, use the new ones.
+      // Unlike this, React would render it with the stale props.
+      if (!eqProps || r.component.isEqual) {
+        // Run the component with the new props.
+        app.invalidatedComponents.add(l, r.props);
         actions.push({
           type: 'SetProps', // just l.props = r.props
           fiber: l,

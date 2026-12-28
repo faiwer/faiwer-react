@@ -114,7 +114,6 @@ The 2nd argument also supports:
 - Portals:
   - Event bubbling from portals
   - Rendering multiple portals in the same DOM node
-- `memo` (because components are memoized by default)
 - Some less popular tools
   - `useInsertionEffect`
   - `useOptimistic` (could be polyfilled)
