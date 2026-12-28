@@ -38,10 +38,6 @@ export const fiberToRFiber = (fiber: FiberNode, index: number): RFiber => {
     alternate: null,
   };
 
-  if (isRoot) {
-    result.alternate = result;
-  }
-
   Object.defineProperty(result, 'child', {
     get: () => {
       const [child] = fiber.children;

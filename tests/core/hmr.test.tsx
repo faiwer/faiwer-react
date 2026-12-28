@@ -1,4 +1,4 @@
-import { expectHtmlFull, mount } from '../helpers';
+import { expectHtmlFull, mount, wait, waitFor } from '../helpers';
 import { ReactComponent, useState } from 'faiwer-react';
 import type {
   HMRFamily,
@@ -44,6 +44,31 @@ describe('HMR', () => {
       ],
     ]);
     expect([...renderers]).toEqual([[1, inject.mock.calls[0][0]]]);
+  });
+
+  // The refresh runtime ignores roots that have an `alternate` but no
+  // `memoizedState.element`.
+  it('Reports commits in a way that registers the root as mounted', async () => {
+    await wait(); // `onCommit` is throttled across all apps.
+    onCommitFiberRoot.mockClear();
+
+    let setState: (v: number) => void;
+    const Comp = () => {
+      const [state, set] = useState(1);
+      setState = set;
+      return state;
+    };
+    const root = mount(<Comp />);
+    await waitFor(() => expect(onCommitFiberRoot).toHaveBeenCalledTimes(1));
+
+    await act(() => setState(2));
+    expectHtmlFull(root).toBe('2');
+    await waitFor(() => expect(onCommitFiberRoot).toHaveBeenCalledTimes(2));
+
+    for (const [id, appRoot] of onCommitFiberRoot.mock.calls) {
+      expect(id).toBe(1);
+      expect(appRoot.current.alternate).toBeNull();
+    }
   });
 
   it('HMR updates a component', async () => {
